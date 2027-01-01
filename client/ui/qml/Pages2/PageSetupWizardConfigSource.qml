@@ -29,6 +29,23 @@ PageType {
         }
     }
 
+    Connections {
+        target: WarpGeneratorController
+
+        function onProfileReady(configText) {
+            const res = ImportController.extractConfigFromData(configText)
+            PageController.showBusyIndicator(false)
+            if (res && res.errorCode === 0) {
+                PageController.goToPage(PageEnum.PageSetupWizardViewConfig)
+            }
+        }
+
+        function onProfileError(message) {
+            PageController.showBusyIndicator(false)
+            console.warn("WarpGeneratorController error:", message)
+        }
+    }
+
     FlickableType {
         id: flickable
 
@@ -155,6 +172,23 @@ PageType {
                 enabled: !root.isRestoringBackup
 
                 onClicked: PageController.goToPage(PageEnum.PageSetupWizardCredentials)
+            }
+
+            BasicCardType {
+                Layout.fillWidth: true
+                Layout.topMargin: 12
+                Layout.rightMargin: 16
+                Layout.leftMargin: 16
+
+                text: qsTr("WARP profile (Cloudflare)")
+                subtitle: qsTr("Generate a config inside the app")
+
+                icon.source: "qrc:/images/controls/server.svg"
+
+                onClicked: {
+                    PageController.showBusyIndicator(true)
+                    WarpGeneratorController.generateProfile(0, true, false)
+                }
             }
 
             BasicCardType {
