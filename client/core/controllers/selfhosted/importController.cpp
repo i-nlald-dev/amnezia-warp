@@ -553,19 +553,44 @@ QJsonObject ImportController::extractWireGuardConfig(const QString &data, Config
     QJsonObject lastConfig;
     lastConfig[configKey::config] = data;
 
-    auto url { QUrl::fromUserInput(configMap.value(protocols::wireguard::Endpoint)) };
+    const QString endpointValue = configMap.value(protocols::wireguard::Endpoint);
+    auto url { QUrl::fromUserInput(endpointValue) };
     QString hostName;
     QString port;
     if (!url.host().isEmpty()) {
         hostName = url.host();
+        if (url.port() != -1) {
+            port = QString::number(url.port());
+        }
     } else {
+        // QUrl treats a bare "host:port" or "host" endpoint as a local file
+        // path (e.g. WireGuard/WARP configs), so parse it manually.
+        const QString ep = endpointValue;
+        if (ep.startsWith(QLatin1Char('['))) {
+            const int closeBracket = ep.indexOf(QLatin1Char(']'));
+            if (closeBracket != -1) {
+                hostName = ep.mid(1, closeBracket - 1);
+                const QString maybePort = ep.mid(closeBracket + 1);
+                if (maybePort.startsWith(QLatin1Char(':')))
+                    port = maybePort.mid(1);
+            }
+        } else {
+            const int colonIndex = ep.lastIndexOf(QLatin1Char(':'));
+            if (colonIndex > 0) {
+                hostName = ep.left(colonIndex);
+                port = ep.mid(colonIndex + 1);
+            } else {
+                hostName = ep;
+            }
+        }
+    }
+
+    if (hostName.isEmpty()) {
         qDebug() << "Key parameter" << protocols::wireguard::Endpoint << "is missing or has an invalid format";
         return QJsonObject();
     }
 
-    if (url.port() != -1) {
-        port = QString::number(url.port());
-    } else {
+    if (port.isEmpty()) {
         port = protocols::wireguard::defaultPort;
     }
 
