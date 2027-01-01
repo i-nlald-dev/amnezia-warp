@@ -45,6 +45,17 @@ jobs:
         dir: ${{ runner.temp }}
         py7zrversion: '==0.22.*'
 
+    - name: 'Install android_armv7 Qt'
+      uses: jurplel/install-qt-action@v4.3.1
+      with:
+        version: ${{ env.QT_VERSION }}
+        host: 'all_os'
+        target: 'android'
+        arch: 'android_armv7'
+        modules: ${{ env.QT_MODULES }}
+        dir: ${{ runner.temp }}
+        py7zrversion: '==0.22.*'
+
     - name: 'Setup Java'
       uses: actions/setup-java@v4
       with:
@@ -73,14 +84,16 @@ jobs:
     - name: 'Bake prebuilts (local conan cache)'
       run: |
         CMAKE_ANDROID_NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
-        cmake -S . -B build_prebuilts \
-          -G Ninja \
-          -DPREBUILTS_ONLY=1 \
-          -DCMAKE_SYSTEM_NAME=Android \
-          "-DANDROID_PLATFORM=$ANDROID_PLATFORM" \
-          "-DCMAKE_ANDROID_NDK=$CMAKE_ANDROID_NDK" \
-          "-DCMAKE_ANDROID_ARCH_ABI=arm64-v8a" \
-          "-DCMAKE_BUILD_TYPE=Release"
+        for abi in arm64-v8a armeabi-v7a; do
+          cmake -S . -B "build_prebuilts_${abi//-/_}" \
+            -G Ninja \
+            -DPREBUILTS_ONLY=1 \
+            -DCMAKE_SYSTEM_NAME=Android \
+            "-DANDROID_PLATFORM=$ANDROID_PLATFORM" \
+            "-DCMAKE_ANDROID_NDK=$CMAKE_ANDROID_NDK" \
+            "-DCMAKE_ANDROID_ARCH_ABI=$abi" \
+            "-DCMAKE_BUILD_TYPE=Release"
+        done
 
     - name: 'Get signing keystore (cache) or generate'
       shell: bash
@@ -112,12 +125,22 @@ jobs:
       shell: bash
       run: |
         deploy/build.sh -t android --abi arm64-v8a --sign
+        deploy/build.sh -b deploy/build-v7a -t android --abi armeabi-v7a --sign
 
-    - name: 'Upload APK'
+    - name: 'Upload APK (arm64)'
       uses: actions/upload-artifact@v4
       with:
         name: AmneziaWarp-android-arm64
         path: |
           deploy/build/client/android-build/*.apk
+        if-no-files-found: error
+        retention-days: 14
+
+    - name: 'Upload APK (armv7)'
+      uses: actions/upload-artifact@v4
+      with:
+        name: AmneziaWarp-android-armv7
+        path: |
+          deploy/build-v7a/client/android-build/*.apk
         if-no-files-found: error
         retention-days: 14
