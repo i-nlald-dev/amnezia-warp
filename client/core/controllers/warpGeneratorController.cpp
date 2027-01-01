@@ -1,7 +1,7 @@
 #include "core/controllers/warpGeneratorController.h"
 
 #include "core/controllers/selfhosted/importController.h"
-#include "warp/warpConfigGenerator.h"
+#include "warpConfigGenerator.h"
 
 #include <QMetaObject>
 #include <QRandomGenerator>
