@@ -1,16 +1,16 @@
 #include "core/controllers/warpGeneratorController.h"
 
-#include "core/controllers/selfhosted/importController.h"
+#include "ui/controllers/importUiController.h"
 #include "warpConfigGenerator.h"
 
 #include <QMetaObject>
 #include <QRandomGenerator>
 #include <QThread>
 
-WarpGeneratorController::WarpGeneratorController(ImportController *importController,
+WarpGeneratorController::WarpGeneratorController(ImportUiController *importUiController,
                                                  QObject *parent)
     : QObject(parent)
-    , m_importController(importController)
+    , m_importController(importUiController)
 {
 }
 
@@ -61,18 +61,18 @@ void WarpGeneratorController::generateProfile(int variant, bool useKnownGoodEndp
 
         const QString text = warp::renderConfig(creds, endpoint, opts);
 
-        // Parse + store the config inside the ImportController on the worker
-        // thread is not safe for UI state, so hand the text back to the main
-        // thread and let it run the import there.
+        // Import through the UI controller (the object QML sees as
+        // "ImportController") so the parsed config lands in its state and the
+        // config view page / Connect button behave like for a pasted config.
+        // Must run on the controller's (main) thread.
         QMetaObject::invokeMethod(this, [this, text]() {
-            const auto result = m_importController->extractConfigFromData(text);
+            const bool ok = m_importController->extractConfigFromData(text);
             setBusy(false);
-            if (result.errorCode == ErrorCode::NoError) {
+            if (ok) {
                 emit profileReady();
             } else {
                 emit profileError(
-                    QStringLiteral("config rejected by importer (code %1)")
-                        .arg(static_cast<int>(result.errorCode)));
+                    QStringLiteral("generated config was rejected by the importer"));
             }
         }, Qt::QueuedConnection);
     });

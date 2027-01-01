@@ -4,18 +4,20 @@
 #include <QObject>
 #include <QString>
 
-class ImportController;
+class ImportUiController;
 
 // Exposes the local WARP (Cloudflare) config generator to QML.
-// Generation runs on a worker thread; on success emits profileReady with the
-// .conf text, which the UI feeds into ImportController::extractConfigFromData.
+// Generation runs on a worker thread; on success the generated .conf text is
+// imported through ImportUiController (the same object QML sees as
+// "ImportController"), so the config view page and the Connect button work
+// exactly like for a manually pasted config.
 class WarpGeneratorController : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
 
 public:
-    explicit WarpGeneratorController(ImportController *importController,
+    explicit WarpGeneratorController(ImportUiController *importUiController,
                                      QObject *parent = nullptr);
 
     bool busy() const { return m_busy; }
@@ -37,7 +39,7 @@ signals:
 private:
     void setBusy(bool on);
 
-    ImportController *m_importController;
+    ImportUiController *m_importController;
     bool m_busy = false;
 };
 
