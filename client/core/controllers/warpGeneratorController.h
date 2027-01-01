@@ -29,7 +29,9 @@ public:
 
 signals:
     void busyChanged();
-    void profileReady(const QString &configText);
+    // Emitted after the generated config was parsed and stored inside the
+    // ImportController; the UI just navigates to the config view page.
+    void profileReady();
     void profileError(const QString &message);
 
 private:

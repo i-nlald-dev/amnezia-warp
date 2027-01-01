@@ -32,18 +32,25 @@ PageType {
     Connections {
         target: WarpGeneratorController
 
-        function onProfileReady(configText) {
-            const res = ImportController.extractConfigFromData(configText)
+        function onProfileReady() {
             PageController.showBusyIndicator(false)
-            if (res && res.errorCode === 0) {
-                PageController.goToPage(PageEnum.PageSetupWizardViewConfig)
-            }
+            PageController.goToPage(PageEnum.PageSetupWizardViewConfig)
         }
 
         function onProfileError(message) {
             PageController.showBusyIndicator(false)
-            console.warn("WarpGeneratorController error:", message)
+            warpErrorDialog.descriptionText = message
+            warpErrorDialog.open()
         }
+    }
+
+    AlertDialogType {
+        id: warpErrorDialog
+
+        headerText: qsTr("WARP profile")
+        descriptionText: ""
+        cancelButtonText: qsTr("Close")
+        confirmButtonText: qsTr("Close")
     }
 
     FlickableType {

@@ -60,9 +60,20 @@ void WarpGeneratorController::generateProfile(int variant, bool useKnownGoodEndp
         }
 
         const QString text = warp::renderConfig(creds, endpoint, opts);
+
+        // Parse + store the config inside the ImportController on the worker
+        // thread is not safe for UI state, so hand the text back to the main
+        // thread and let it run the import there.
         QMetaObject::invokeMethod(this, [this, text]() {
+            const auto result = m_importController->extractConfigFromData(text);
             setBusy(false);
-            emit profileReady(text);
+            if (result.errorCode == ErrorCode::NoError) {
+                emit profileReady();
+            } else {
+                emit profileError(
+                    QStringLiteral("config rejected by importer (code %1)")
+                        .arg(static_cast<int>(result.errorCode)));
+            }
         }, Qt::QueuedConnection);
     });
 
