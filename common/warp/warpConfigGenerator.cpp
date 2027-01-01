@@ -261,9 +261,11 @@ QString generateKeyPair(QString *privOut)
         if (ctx && EVP_PKEY_derive_init(ctx) == 1 &&
             EVP_PKEY_derive_set_peer(ctx, pubKey) == 1 &&
             EVP_PKEY_derive(ctx, out, &outLen) == 1 && outLen == 32) {
-            result = QString::fromLatin1(out, 32).toBase64();
+            result = QString::fromLatin1(
+                QByteArray(reinterpret_cast<const char *>(out), 32).toBase64());
             if (privOut)
-                *privOut = QString::fromLatin1(reinterpret_cast<const char *>(priv), 32).toBase64();
+                *privOut = QString::fromLatin1(
+                    QByteArray(reinterpret_cast<const char *>(priv), 32).toBase64());
         }
     }
     if (ctx)
@@ -311,8 +313,11 @@ QString buildQuicMask(const QString &sni)
     const QByteArray quicHp = deriveSecret(clientSecret, 16, "quic hp");
 
     // xor pkn into the last bytes of the IV (len(pkn)=1 -> index 12-1+0)
-    for (int i = 0; i < pkn.size(); ++i)
-        quicIv[12 - pkn.size() + i] = static_cast<char>(quicIv[12 - pkn.size() + i].charCode() ^ pkn[i].toLatin1());
+    for (int i = 0; i < pkn.size(); ++i) {
+        const int idx = 12 - pkn.size() + i;
+        quicIv[idx] = static_cast<char>(static_cast<quint8>(quicIv[idx]) ^
+                                        static_cast<quint8>(pkn[i]));
+    }
 
     QByteArray padded = payload + QByteArray(L.padding, '\x00');
     QByteArray tag;
@@ -326,12 +331,13 @@ QString buildQuicMask(const QString &sni)
     QByteArray mask = aes128EcbBlock(quicHp, sample);
     if (mask.isEmpty())
         return {};
-    mask[0] = static_cast<char>(mask[0].toLatin1() & 0x0F);
+    mask[0] = static_cast<char>(static_cast<quint8>(mask[0]) & 0x0F);
     QByteArray headerB = header;
-    headerB[0] = static_cast<char>(headerB[0].toLatin1() ^ mask[0].toLatin1());
+    headerB[0] = static_cast<char>(static_cast<quint8>(headerB[0]) ^ static_cast<quint8>(mask[0]));
     for (int i = 0; i < pkn.size(); ++i) {
         const int idx = headerB.size() - pkn.size() + i;
-        headerB[idx] = static_cast<char>(headerB[idx].toLatin1() ^ mask[1 + i].toLatin1());
+        headerB[idx] = static_cast<char>(static_cast<quint8>(headerB[idx]) ^
+                                         static_cast<quint8>(mask[1 + i]));
     }
 
     const QByteArray packet = headerB + encrypted;
@@ -583,18 +589,18 @@ bool CredentialsFetcher::fetch(Mode mode, Credentials *out, QString *errOut)
     auto *rng = QRandomGenerator::global();
     QString rand3;
     for (int i = 0; i < 3; ++i)
-        rand3 += QChar(QLatin1Char('0') + rng->bounded(10));
+        rand3 += QChar(static_cast<ushort>(static_cast<quint16>('0') + static_cast<quint16>(rng->bounded(10))));
     QString installId;
     for (int i = 0; i < 22; ++i)
-        installId += QChar(QLatin1Char('a') + rng->bounded(26));
+        installId += QChar(static_cast<ushort>(static_cast<quint16>('a') + static_cast<quint16>(rng->bounded(26))));
     QString fcm = installId + QStringLiteral(":APA91b");
     for (int i = 0; i < 134; ++i)
-        fcm += QChar(QLatin1Char('a') + rng->bounded(26));
+        fcm += QChar(static_cast<ushort>(static_cast<quint16>('a') + static_cast<quint16>(rng->bounded(26))));
 
     const QString base = QStringLiteral("https://api.cloudflareclient.com/v0a%1").arg(rand3);
     QMap<QByteArray, QByteArray> headers;
     headers["User-Agent"] = "okhttp/3.12.1";
-    headers["CF-Client-Version"] = "a-6.33-" + rand3.toLatin1();
+    headers["CF-Client-Version"] = QByteArray("a-6.33-") + rand3.toLatin1();
     headers["Content-Type"] = "application/json";
 
     const QJsonObject regBody{
@@ -622,7 +628,7 @@ bool CredentialsFetcher::fetch(Mode mode, Credentials *out, QString *errOut)
     QJsonObject cfg = data.value("config").toObject();
     if (cfg.isEmpty() && !accountId.isEmpty() && !token.isEmpty()) {
         QMap<QByteArray, QByteArray> gh = headers;
-        gh["Authorization"] = "Bearer " + token.toLatin1();
+        gh["Authorization"] = QByteArray("Bearer ") + token.toLatin1();
         gh["Accept"] = "application/json";
         const QByteArray getResp = httpSync(nam, QLatin1String("GET"),
                                             QUrl(base + QStringLiteral("/reg/") + accountId), gh, {}, nullptr);
@@ -632,7 +638,7 @@ bool CredentialsFetcher::fetch(Mode mode, Credentials *out, QString *errOut)
         }
         // activate the account (best effort)
         QMap<QByteArray, QByteArray> ph = headers;
-        ph["Authorization"] = "Bearer " + token.toLatin1();
+        ph["Authorization"] = QByteArray("Bearer ") + token.toLatin1();
         httpSync(nam, QLatin1String("PATCH"),
                  QUrl(base + QStringLiteral("/reg/") + accountId + QStringLiteral("/account")),
                  ph, QJsonDocument(QJsonObject{{"active", true}}).toJson(QJsonDocument::Compact), nullptr);
