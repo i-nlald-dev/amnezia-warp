@@ -74,6 +74,11 @@ inline const char *const kApiEndpoints[] = {
 };
 inline const char *const kKnownGoodEndpoints[] = {
     "8.6.112.1:1701",
+    "188.114.97.142:2408",
+    "8.34.70.151:500",
+    "8.47.69.80:1701",
+    "8.34.70.212:2408",
+    "188.114.97.71:2408",
 };
 struct Relays {
     const char *key;
