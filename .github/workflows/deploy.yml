@@ -1,11 +1,9 @@
 name: 'Deploy workflow'
 
+# fork: manual-only - the upstream release pipeline is not used here;
+# it used to queue on every push and never complete (zombie runs).
 on:
-  push:
-    branches:
-      - '**'
-    tags:
-      - '[0-9]+.[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
 
 env:
   QT_MIRROR: https://mirrors.ocf.berkeley.edu/qt/ # https://download.qt.io/static/mirrorlist/
